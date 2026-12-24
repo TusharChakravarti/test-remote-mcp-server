@@ -1,6 +1,6 @@
 from fastmcp import FastMCP
 import os
-import aiosqlite  # Changed: sqlite3 → aiosqlite
+import sqlite3  # Changed: sqlite3 → aiosqlite
 import tempfile
 import asyncio
 # Use temporary directory which should be writable
@@ -13,11 +13,11 @@ print(f"Database path: {DB_PATH}")
 mcp = FastMCP("ExpenseTracker")
 
 
-async def init_db():
+def init_db():
     try:
-        async with aiosqlite.connect(DB_PATH) as c:
-            await c.execute("PRAGMA journal_mode=WAL")
-            await c.execute("""
+        with sqlite3.connect(DB_PATH, timeout=30.0) as c:
+            c.execute("PRAGMA journal_mode=WAL")
+            c.execute("""
                 CREATE TABLE IF NOT EXISTS expenses(
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     date TEXT NOT NULL,
@@ -27,19 +27,16 @@ async def init_db():
                     note TEXT DEFAULT ''
                 )
             """)
-            # Test write access while connection is still open
-            await c.execute(
+            c.execute(
                 "INSERT OR IGNORE INTO expenses(date, amount, category) VALUES ('2000-01-01', 0, 'test')"
             )
-            await c.execute("DELETE FROM expenses WHERE category = 'test'")
-            await c.commit()
+            c.execute("DELETE FROM expenses WHERE category = 'test'")
         print("Database initialized successfully with write access")
     except Exception as e:
         print(f"Database initialization error: {e}")
         raise
 
-# Initialize database synchronously at module load
-asyncio.run(init_db())
+init_db()
 
 @mcp.tool()
 async def add_expense(date, amount, category, subcategory="", note=""):  # Changed: added async
